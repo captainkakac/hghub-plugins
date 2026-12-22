@@ -65,7 +65,13 @@ async function request(hg, path, ctx, options = {}) {
 function normalizeItem(raw) {
   if (!raw || typeof raw !== "object" || !raw.id) return null;
   const id = str(raw.id);
-  const cover = str(raw.cover || raw.cover_full || raw.wide_cover);
+  const coverRaw = Number(raw.content_type) === 2
+    ? (raw.wide_cover || raw.cover || raw.cover_full)
+    : (raw.cover || raw.cover_full || raw.wide_cover || raw.poster || raw.image);
+  let cover = str(coverRaw);
+  if (cover.startsWith("//")) cover = "https:" + cover;
+  else if (cover.startsWith("/")) cover = BASE + cover;
+  else if (cover.startsWith("http://")) cover = "https://" + cover.slice(7);
   const tags = Array.isArray(raw.tag_links) && raw.tag_links.length
     ? raw.tag_links.map(x => str(x?.name)).filter(Boolean)
     : Array.isArray(raw.tags) ? raw.tags.map(x => str(typeof x === "string" ? x : x?.name)).filter(Boolean) : [];
@@ -76,7 +82,7 @@ function normalizeItem(raw) {
     episodeCount: Math.max(0, num(raw.episode_count || raw.total_episodes, 0)),
     status: raw.is_finished ? "finished" : "ongoing"
   };
-  if (cover.startsWith("https://")) item.cover = cover;
+  if (/^https:\/\//i.test(cover) && !/cover-placeholder/i.test(cover)) item.cover = cover;
   return item;
 }
 function pageResult(data, page, items) {
@@ -198,6 +204,9 @@ export default function (hg) {
           { id: "original", label: "蓝果原创", sorts: [
             { id: "new", label: "最新更新" }, { id: "hot", label: "当前热播" }
           ]},
+          { id: "gv", label: "GV", sorts: [
+            { id: "new", label: "最新更新" }, { id: "hot", label: "当前热播" }
+          ]},
           { id: "topics", label: "题材分类", children: TAGS.map(([id, label]) => ({ id: "tag:" + id, label })) }
         ];
       },
@@ -205,7 +214,27 @@ export default function (hg) {
         const page = pageNum(cursor);
         const order = sort === "new" ? "new" : "hot";
         let path;
-        if (categoryId === "original") {
+        if (categoryId === "gv") {
+          const route = order === "hot" ? "/gv/hot/" : "/gv/";
+          const html = await request(hg, route + (page > 1 ? page + "/" : ""), ctx, { responseType: "text" });
+          const cards = [];
+          const articles = html.match(/<article\\b[^>]*class=["'][^"']*ll-card[^"']*["'][\\s\\S]*?<\\/article>/gi) || [];
+          for (const article of articles) {
+            const href = (article.match(/<a\\b[^>]*class=["'][^"']*ll-card__body[^"']*["'][^>]*href=["']([^"']+)/i) || [])[1] || (article.match(/href=["']([^"']*\\/video\\/\\d+\\/?)["']/i) || [])[1] || "";
+            const id = (href.match(/\\/video\\/(\\d+)/) || [])[1];
+            if (!id) continue;
+            const title = ((article.match(/<h3[^>]*>([\\s\\S]*?)<\\/h3>/i) || [])[1] || "").replace(/<[^>]+>/g, "").trim();
+            const imgTag = (article.match(/<img\\b[^>]*>/i) || [])[0] || "";
+            const image = (imgTag.match(/(?:data-src|src)=["']([^"']+)/i) || [])[1] || "";
+            const cover = image.startsWith("//") ? "https:" + image : image.startsWith("/") ? BASE + image : image;
+            const scoreText = (article.match(/ll-card__score[^>]*>([\\s\\S]*?)</i) || [])[1] || "";
+            const score = Number((scoreText.match(/[\\d.]+/) || [])[0] || 0);
+            const epText = (article.match(/ll-card__ep[^>]*>([\\s\\S]*?)</i) || [])[1] || "";
+            const episodeCount = Number((epText.match(/\\d+/) || [])[0] || 1);
+            cards.push({ id, title: title || ("GV " + id), cover, score, episode_count: episodeCount, content_type: 2 });
+          }
+          return { items: cards, next: articles.length >= 17 ? String(page + 1) : null };
+        } else if (categoryId === "original") {
           path = "/api/videos?is_original=1&page=" + page + "&size=20&sort=" + order;
         } else if (str(categoryId).startsWith("tag:")) {
           const slug = str(categoryId).slice(4);
