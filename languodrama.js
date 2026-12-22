@@ -138,7 +138,7 @@ export default function (hg) {
       async getDetail({ id }, ctx) {
         return detail(str(id), ctx);
       },
-      async resolvePlayback({ mediaId, episodeId, reason }, ctx) {
+      async resolvePlayback({ mediaId, episodeId, reason, codecs }, ctx) {
         const id = str(mediaId);
         const ep = Math.max(1, num(episodeId, 1));
         if (!/^\d+$/.test(id)) fail(hg, "无效的蓝果作品编号", "INVALID_ARGUMENT");
@@ -162,8 +162,8 @@ export default function (hg) {
             headers: { Referer: BASE + "/video/" + id + "/" }
           });
         };
-        if (hevc && (ctx?.codecs || []).includes("hevc")) add(hevc, "HEVC", "hevc");
-        if (main) add(main, "自动", "h264");
+        if (hevc && (codecs || []).includes("hevc")) add(hevc, "HEVC", "hevc");
+        if (main) add(main, "自动");
         if (!streams.length && hevc) add(hevc, "HEVC", "hevc");
         if (!streams.length) {
           if (data?.locked || data?.status === 0) fail(hg, "该剧集暂时无法播放或需要解锁", "CONTENT_LOCKED");
