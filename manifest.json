@@ -1,0 +1,13 @@
+{
+  "name": "CaptainKakac HGhub 插件集",
+  "description": "蓝果短剧插件",
+  "plugins": [
+    {
+      "id": "languodrama",
+      "name": "蓝果短剧",
+      "version": "0.1.0",
+      "description": "分类、搜索、详情、分集与在线播放",
+      "url": "languodrama.js"
+    }
+  ]
+}
