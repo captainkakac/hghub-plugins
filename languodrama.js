@@ -66,8 +66,8 @@ function normalizeItem(raw) {
   if (!raw || typeof raw !== "object" || !raw.id) return null;
   const id = str(raw.id);
   const coverRaw = Number(raw.content_type) === 2
-    ? (raw.wide_cover || raw.cover || raw.cover_full)
-    : (raw.cover || raw.cover_full || raw.wide_cover || raw.poster || raw.image);
+    ? (raw.wide_cover || raw.cover || raw.cover_full || raw.cover_url || raw.poster || raw.image)
+    : (raw.cover || raw.cover_full || raw.wide_cover || raw.cover_url || raw.poster || raw.image || (Array.isArray(raw.cover_fallbacks) ? raw.cover_fallbacks[0] : ""));
   let cover = str(coverRaw);
   if (cover.startsWith("//")) cover = "https:" + cover;
   else if (cover.startsWith("/")) cover = BASE + cover;
