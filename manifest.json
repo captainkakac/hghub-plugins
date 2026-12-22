@@ -5,9 +5,9 @@
     {
       "id": "languodrama",
       "name": "蓝果短剧",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "分类、搜索、详情、分集与在线播放",
-      "url": "languodrama.js"
+      "url": "https://raw.githubusercontent.com/captainkakac/hghub-plugins/main/languodrama.js?v=0.1.1"
     }
   ]
 }
