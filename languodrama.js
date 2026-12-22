@@ -218,19 +218,19 @@ export default function (hg) {
           const route = order === "hot" ? "/gv/hot/" : "/gv/";
           const html = await request(hg, route + (page > 1 ? page + "/" : ""), ctx, { responseType: "text" });
           const cards = [];
-          const articles = html.match(/<article\\b[^>]*class=["'][^"']*ll-card[^"']*["'][\\s\\S]*?<\\/article>/gi) || [];
+          const articles = html.match(/<article\b[^>]*class=["'][^"']*ll-card[^"']*["'][\s\S]*?<\/article>/gi) || [];
           for (const article of articles) {
-            const href = (article.match(/<a\\b[^>]*class=["'][^"']*ll-card__body[^"']*["'][^>]*href=["']([^"']+)/i) || [])[1] || (article.match(/href=["']([^"']*\\/video\\/\\d+\\/?)["']/i) || [])[1] || "";
-            const id = (href.match(/\\/video\\/(\\d+)/) || [])[1];
+            const href = (article.match(/<a\b[^>]*class=["'][^"']*ll-card__body[^"']*["'][^>]*href=["']([^"']+)/i) || [])[1] || (article.match(/href=["']([^"']*\/video\/\d+\/?)["']/i) || [])[1] || "";
+            const id = (href.match(/\/video\/(\d+)/) || [])[1];
             if (!id) continue;
-            const title = ((article.match(/<h3[^>]*>([\\s\\S]*?)<\\/h3>/i) || [])[1] || "").replace(/<[^>]+>/g, "").trim();
-            const imgTag = (article.match(/<img\\b[^>]*>/i) || [])[0] || "";
+            const title = ((article.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i) || [])[1] || "").replace(/<[^>]+>/g, "").trim();
+            const imgTag = (article.match(/<img\b[^>]*>/i) || [])[0] || "";
             const image = (imgTag.match(/(?:data-src|src)=["']([^"']+)/i) || [])[1] || "";
             const cover = image.startsWith("//") ? "https:" + image : image.startsWith("/") ? BASE + image : image;
-            const scoreText = (article.match(/ll-card__score[^>]*>([\\s\\S]*?)</i) || [])[1] || "";
-            const score = Number((scoreText.match(/[\\d.]+/) || [])[0] || 0);
-            const epText = (article.match(/ll-card__ep[^>]*>([\\s\\S]*?)</i) || [])[1] || "";
-            const episodeCount = Number((epText.match(/\\d+/) || [])[0] || 1);
+            const scoreText = (article.match(/ll-card__score[^>]*>([\s\S]*?)</i) || [])[1] || "";
+            const score = Number((scoreText.match(/[\d.]+/) || [])[0] || 0);
+            const epText = (article.match(/ll-card__ep[^>]*>([\s\S]*?)</i) || [])[1] || "";
+            const episodeCount = Number((epText.match(/\d+/) || [])[0] || 1);
             cards.push({ id, title: title || ("GV " + id), cover, score, episode_count: episodeCount, content_type: 2 });
           }
           return { items: cards, next: articles.length >= 17 ? String(page + 1) : null };
