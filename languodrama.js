@@ -225,28 +225,28 @@ export default function (hg) {
           const cards = [];
           const seen = new Set();
           // Prefer card containers, but do not depend on a specific tag or attribute order.
-          const blocks = html.match(/<(?:article|div|li)\\b[^>]*class=["'][^"']*(?:ll-card|video-card|drama-card|movie-card)[^"']*["'][\\s\\S]*?<\\/(?:article|div|li)>/gi) || [];
+          const blocks = html.match(/<(?:article|div|li)\b[^>]*class=["'][^"']*(?:ll-card|video-card|drama-card|movie-card)[^"']*["'][\s\S]*?<\/(?:article|div|li)>/gi) || [];
           for (const block of blocks) {
-            const href = (block.match(/href=["']([^"']*\\/video\\/\\d+\\/?[^"']*)["']/i) || [])[1] || "";
-            const id = (href.match(/\\/video\\/(\\d+)/) || [])[1];
+            const href = (block.match(/href=["']([^"']*\/video\/\d+\/?[^"']*)["']/i) || [])[1] || "";
+            const id = (href.match(/\/video\/(\d+)/) || [])[1];
             if (!id || seen.has(id)) continue;
             seen.add(id);
-            const title = ((block.match(/<h[1-6][^>]*>([\\s\\S]*?)<\\/h[1-6]>/i) || [])[1] ||
-              (block.match(/<a[^>]*href=["'][^"']*\\/video\\/\\d+[^"']*["'][^>]*>([\\s\\S]*?)<\\/a>/i) || [])[1] || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim();
-            const imgTag = (block.match(/<img\\b[^>]*>/i) || [])[0] || "";
+            const title = ((block.match(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/i) || [])[1] ||
+              (block.match(/<a[^>]*href=["'][^"']*\/video\/\d+[^"']*["'][^>]*>([\s\S]*?)<\/a>/i) || [])[1] || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim();
+            const imgTag = (block.match(/<img\b[^>]*>/i) || [])[0] || "";
             const image = (imgTag.match(/(?:data-src|data-original|data-lazy-src|src)=["']([^"']+)/i) || [])[1] || "";
             const cover = image.startsWith("//") ? "https:" + image : image.startsWith("/") ? BASE + image : image;
             cards.push({ id, title: title || ("GV " + id), cover, content_type: 2 });
           }
           // Last-resort anchor parser for pages whose card markup has changed.
           if (!cards.length) {
-            const links = html.match(/<a\\b[^>]*href=["'][^"']*\\/video\\/(\\d+)\\/?[^"']*["'][^>]*>[\\s\\S]*?<\\/a>/gi) || [];
+            const links = html.match(/<a\b[^>]*href=["'][^"']*\/video\/(\d+)\/?[^"']*["'][^>]*>[\s\S]*?<\/a>/gi) || [];
             for (const link of links) {
-              const id = (link.match(/\\/video\\/(\\d+)/) || [])[1];
+              const id = (link.match(/\/video\/(\d+)/) || [])[1];
               if (!id || seen.has(id)) continue;
               seen.add(id);
-              const title = link.replace(/^[\\s\\S]*?>/, "").replace(/<[^>]+>/g, "").trim();
-              const imgTag = (link.match(/<img\\b[^>]*>/i) || [])[0] || "";
+              const title = link.replace(/^[\s\S]*?>/, "").replace(/<[^>]+>/g, "").trim();
+              const imgTag = (link.match(/<img\b[^>]*>/i) || [])[0] || "";
               const image = (imgTag.match(/(?:data-src|data-original|src)=["']([^"']+)/i) || [])[1] || "";
               const cover = image.startsWith("//") ? "https:" + image : image.startsWith("/") ? BASE + image : image;
               cards.push({ id, title: title || ("GV " + id), cover, content_type: 2 });
