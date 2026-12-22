@@ -1,7 +1,7 @@
 export const meta = {
   id: "languodrama",
   name: "蓝果短剧",
-  version: "0.1.0",
+  version: "0.1.1",
   protocol: 1,
   description: "蓝果短剧内容源：分类、搜索、详情、分集与在线播放。",
   author: "Community",
@@ -82,7 +82,12 @@ function normalizeItem(raw) {
     episodeCount: Math.max(0, num(raw.episode_count || raw.total_episodes, 0)),
     status: raw.is_finished ? "finished" : "ongoing"
   };
-  if (/^https:\/\//i.test(cover) && !/cover-placeholder/i.test(cover)) item.cover = cover;
+  if (/^https:\/\//i.test(cover) && !/cover-placeholder/i.test(cover)) {
+    item.cover = { url: cover, transform: {
+      type: "aes-cbc", key: "ZjVkOTY1ZGY3NTMzNjI3MA==",
+      iv: "OTdiNjAzOTRhYmMyZmJlMQ==", padding: "pkcs7"
+    }};
+  }
   return item;
 }
 function pageResult(data, page, items) {
@@ -218,22 +223,36 @@ export default function (hg) {
           const route = order === "hot" ? "/gv/hot/" : "/gv/";
           const html = await request(hg, route + (page > 1 ? page + "/" : ""), ctx, { responseType: "text" });
           const cards = [];
-          const articles = html.match(/<article\b[^>]*class=["'][^"']*ll-card[^"']*["'][\s\S]*?<\/article>/gi) || [];
-          for (const article of articles) {
-            const href = (article.match(/<a\b[^>]*class=["'][^"']*ll-card__body[^"']*["'][^>]*href=["']([^"']+)/i) || [])[1] || (article.match(/href=["']([^"']*\/video\/\d+\/?)["']/i) || [])[1] || "";
-            const id = (href.match(/\/video\/(\d+)/) || [])[1];
-            if (!id) continue;
-            const title = ((article.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i) || [])[1] || "").replace(/<[^>]+>/g, "").trim();
-            const imgTag = (article.match(/<img\b[^>]*>/i) || [])[0] || "";
-            const image = (imgTag.match(/(?:data-src|src)=["']([^"']+)/i) || [])[1] || "";
+          const seen = new Set();
+          // Prefer card containers, but do not depend on a specific tag or attribute order.
+          const blocks = html.match(/<(?:article|div|li)\\b[^>]*class=["'][^"']*(?:ll-card|video-card|drama-card|movie-card)[^"']*["'][\\s\\S]*?<\\/(?:article|div|li)>/gi) || [];
+          for (const block of blocks) {
+            const href = (block.match(/href=["']([^"']*\\/video\\/\\d+\\/?[^"']*)["']/i) || [])[1] || "";
+            const id = (href.match(/\\/video\\/(\\d+)/) || [])[1];
+            if (!id || seen.has(id)) continue;
+            seen.add(id);
+            const title = ((block.match(/<h[1-6][^>]*>([\\s\\S]*?)<\\/h[1-6]>/i) || [])[1] ||
+              (block.match(/<a[^>]*href=["'][^"']*\\/video\\/\\d+[^"']*["'][^>]*>([\\s\\S]*?)<\\/a>/i) || [])[1] || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim();
+            const imgTag = (block.match(/<img\\b[^>]*>/i) || [])[0] || "";
+            const image = (imgTag.match(/(?:data-src|data-original|data-lazy-src|src)=["']([^"']+)/i) || [])[1] || "";
             const cover = image.startsWith("//") ? "https:" + image : image.startsWith("/") ? BASE + image : image;
-            const scoreText = (article.match(/ll-card__score[^>]*>([\s\S]*?)</i) || [])[1] || "";
-            const score = Number((scoreText.match(/[\d.]+/) || [])[0] || 0);
-            const epText = (article.match(/ll-card__ep[^>]*>([\s\S]*?)</i) || [])[1] || "";
-            const episodeCount = Number((epText.match(/\d+/) || [])[0] || 1);
-            cards.push({ id, title: title || ("GV " + id), cover, score, episode_count: episodeCount, content_type: 2 });
+            cards.push({ id, title: title || ("GV " + id), cover, content_type: 2 });
           }
-          return { items: cards, next: articles.length >= 17 ? String(page + 1) : null };
+          // Last-resort anchor parser for pages whose card markup has changed.
+          if (!cards.length) {
+            const links = html.match(/<a\\b[^>]*href=["'][^"']*\\/video\\/(\\d+)\\/?[^"']*["'][^>]*>[\\s\\S]*?<\\/a>/gi) || [];
+            for (const link of links) {
+              const id = (link.match(/\\/video\\/(\\d+)/) || [])[1];
+              if (!id || seen.has(id)) continue;
+              seen.add(id);
+              const title = link.replace(/^[\\s\\S]*?>/, "").replace(/<[^>]+>/g, "").trim();
+              const imgTag = (link.match(/<img\\b[^>]*>/i) || [])[0] || "";
+              const image = (imgTag.match(/(?:data-src|data-original|src)=["']([^"']+)/i) || [])[1] || "";
+              const cover = image.startsWith("//") ? "https:" + image : image.startsWith("/") ? BASE + image : image;
+              cards.push({ id, title: title || ("GV " + id), cover, content_type: 2 });
+            }
+          }
+          return { items: cards, next: cards.length >= 17 ? String(page + 1) : null };
         } else if (categoryId === "original") {
           path = "/api/videos?is_original=1&page=" + page + "&size=20&sort=" + order;
         } else if (str(categoryId).startsWith("tag:")) {
